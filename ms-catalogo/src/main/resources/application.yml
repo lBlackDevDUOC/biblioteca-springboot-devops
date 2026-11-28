@@ -10,7 +10,7 @@ spring:
     driver-class-name: org.postgresql.Driver
     url: jdbc:postgresql://localhost:5432/catalogo
     username: postgres
-    password: ${DB_PASSWORD}       # Credencial de PostgreSQL desde variable de entorno
+    password: alone15
   jpa:
     database: postgresql
     database-platform: org.hibernate.dialect.PostgreSQLDialect
