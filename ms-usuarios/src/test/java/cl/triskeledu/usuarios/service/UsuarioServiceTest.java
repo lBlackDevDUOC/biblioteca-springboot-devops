@@ -61,7 +61,7 @@ class UsuarioServiceTest {
         when(usuarioRepository.findAll()).thenReturn(usuarios);
         when(usuarioMapper.toResponseList(usuarios)).thenReturn(respuestas);
 
-        assertEquals(2, usuarioService.findAll().size());
+        assertEquals(3, usuarioService.findAll().size());
     }
 
     @Test
