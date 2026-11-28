@@ -114,10 +114,30 @@ El job de deploy ejecuta [`deploy/instalar-cloudwatch-agent.sh`](../deploy/insta
 - **Métricas** en el namespace `Biblioteca/EC2`: CPU, memoria (`mem_used_percent`), swap y disco.
 - **Logs** en los grupos `/biblioteca/contenedores` (todos los contenedores) y `/biblioteca/ec2-user-data`.
 
-Requiere que la EC2 tenga el rol **LabInstanceProfile**. Con eso se crean en la consola:
+Requiere que la EC2 tenga el rol **LabInstanceProfile**.
 
-- Una alarma de CloudWatch (por ejemplo, `mem_used_percent > 85 %`).
-- Un tema SNS con suscripción por correo, como en el material 3.1.1 del curso.
+### Alarmas y notificaciones (CloudWatch + SNS)
+
+Como en el material 3.1.1 del curso, las alarmas notifican por correo a través del tema SNS **`biblioteca-alertas`**, con suscripción de tipo *email*. Avisan tanto cuando entran en alarma como cuando vuelven a la normalidad:
+
+| Alarma | Métrica (`Biblioteca/EC2`) | Condición |
+| --- | --- | --- |
+| `biblioteca-memoria-alta` | `mem_used_percent` | Sobre 85 % durante 5 minutos |
+| `biblioteca-cpu-alta` | `cpu_usage_active` (`cpu-total`) | Sobre 80 % durante 5 minutos |
+| `biblioteca-disco-alto` | `disk_used_percent` (`/`) | Sobre 85 % |
+
+Para probar que llega la notificación, se puede forzar el estado de una alarma:
+
+```bash
+aws cloudwatch set-alarm-state --alarm-name biblioteca-memoria-alta --state-value ALARM --state-reason "Prueba de notificación"
+```
+
+O generar carga real en la EC2, como en el material del curso:
+
+```bash
+sudo yum install -y stress-ng
+sudo stress-ng --cpu 2 --vm 1 --vm-bytes 85% --timeout 420s
+```
 
 ## Kubernetes en EKS: Istio y Kiali
 

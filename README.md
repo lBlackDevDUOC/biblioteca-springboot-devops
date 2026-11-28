@@ -265,10 +265,10 @@ El pipeline publica las imágenes en ECR con el SHA del commit, instala Istio 1.
 
 **Pendiente:**
 
-- [ ] Activar la branch protection en `main` (`bash scripts/proteger-rama-main.sh`).
-- [ ] Ejecutar las demostraciones de falla y agregar los enlaces en [docs/cumplimiento.md](docs/cumplimiento.md#evidencia).
-- [ ] Crear el clúster EKS y cargar las credenciales del Learner Lab para la etapa 6.
-- [ ] Alarma de CloudWatch con notificación SNS por correo.
+- [x] Branch protection activa en `main`.
+- [x] Demostraciones de falla ejecutadas: PR #19 (auditoría), #20 (Snyk) y #21 (pruebas), todos detenidos y bloqueados ([evidencia](docs/cumplimiento.md#evidencia-de-las-demostraciones)).
+- [x] Clúster EKS `biblioteca-eks` desplegado por el pipeline (etapa 6), con Istio, Kiali, Prometheus, Grafana y Jaeger.
+- [x] Alarmas de CloudWatch (memoria, CPU y disco) con notificación por correo vía el tema SNS `biblioteca-alertas`.
 - [ ] Migración a Spring Boot 4 para cerrar las alertas de severidad alta (deuda técnica).
 
 ## Documentación del repositorio
