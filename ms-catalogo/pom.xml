@@ -41,6 +41,11 @@
 
     <!-- Dependencias necesarias para este microservicio -->
     <dependencies>
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-core</artifactId>
+            <version>2.14.1</version>
+        </dependency>
 
         <!-- [SWAGGER-INI] -->
         <!-- Springdoc OpenAPI: generacion automatica de documentacion Swagger UI -->
