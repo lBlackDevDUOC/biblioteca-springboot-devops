@@ -443,6 +443,10 @@ jobs:
             # Volumen de PostgreSQL se conserva entre despliegues
             sudo docker compose up -d --build --remove-orphans
 
+            # Nginx resuelve la IP del API Gateway al iniciar: se reinicia para
+            # tomar la IP de los contenedores recién recreados
+            sudo docker compose restart frontend
+
             echo "Estado del stack:"
             sudo docker compose ps
           '
