@@ -32,7 +32,7 @@ management:
     web:
       base-path: /actuator    # Todos los endpoints viven bajo /actuator/*
       exposure:
-        include: health,info  # En producción solo exponemos lo imprescindible
+        include: health,info,prometheus  # En producción solo exponemos lo imprescindible
   endpoint:
     health:
       show-details: always    # Muestra qué componente interno falló si hay problemas
@@ -75,7 +75,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,env,loggers
+        include: health,info,metrics,env,loggers,prometheus
         # health  → estado general del servidor
         # info    → versión y descripción de la app
         # metrics → memoria JVM, tiempos de respuesta, contadores
@@ -111,7 +111,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
         # En prod exponemos el mínimo necesario.
         # health → Eureka y el orquestador (K8s, ECS…) lo necesitan para saber si está vivo.
         # info   → permite saber qué versión está desplegada sin acceder al servidor.

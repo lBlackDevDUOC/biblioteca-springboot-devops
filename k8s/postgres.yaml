@@ -1,0 +1,94 @@
+# ============================================================
+# POSTGRESQL - Una base de datos por microservicio
+# ============================================================
+# Los scripts de init-multi-db se montan desde un ConfigMap
+# (kustomization.yaml) y se ejecutan al iniciar el contenedor.
+#
+# Almacenamiento: emptyDir. En el Learner Lab el driver EBS CSI
+# no queda disponible para volúmenes persistentes, así que los
+# datos se recrean con los scripts iniciales en cada reinicio.
+# ============================================================
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    app: postgres
+    version: v1
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+        version: v1
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - name: tcp-postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_DB
+              value: postgres
+            # Credencial desde el Secret biblioteca-secret (lo crea el pipeline)
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: biblioteca-secret
+                  key: POSTGRES_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "postgres"]
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "postgres"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          volumeMounts:
+            - name: datos
+              mountPath: /var/lib/postgresql/data
+            - name: scripts-sql
+              mountPath: /sql
+              readOnly: true
+            - name: script-init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+      volumes:
+        - name: datos
+          emptyDir: {}
+        - name: scripts-sql
+          configMap:
+            name: biblioteca-sql
+        - name: script-init
+          configMap:
+            name: biblioteca-postgres-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    app: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+    - name: tcp-postgres
+      port: 5432
+      targetPort: tcp-postgres

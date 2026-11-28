@@ -80,7 +80,7 @@ management:
     web:
       base-path: /actuator
       exposure:
-        include: health,info   # Base conservadora; dev lo amplía abajo
+        include: health,info,prometheus   # Base conservadora; dev lo amplía abajo
   endpoint:
     health:
       show-details: always
@@ -120,7 +120,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,env,loggers
+        include: health,info,metrics,env,loggers,prometheus
         # health  → estado general
         # info    → versión y descripción
         # metrics → memoria JVM, tiempos de respuesta, conexiones a BD
@@ -168,4 +168,4 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info   # Mínimo necesario en prod
+        include: health,info,prometheus   # Mínimo necesario en prod

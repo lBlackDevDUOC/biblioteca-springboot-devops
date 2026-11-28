@@ -1,0 +1,58 @@
+# ============================================================
+# DESPLIEGUE EN KUBERNETES (EKS) - Biblioteca
+# ============================================================
+# Aplicar (los scripts SQL están fuera de k8s/, por eso el flag):
+#   kubectl kustomize --load-restrictor LoadRestrictionsNone k8s | kubectl apply -f -
+#
+# El pipeline reemplaza las imágenes por las de ECR con el SHA
+# del commit (kustomize edit set image).
+# ============================================================
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: biblioteca
+
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - eureka.yaml
+  - ms-usuarios.yaml
+  - ms-catalogo.yaml
+  - ms-recursos.yaml
+  - api-gateway.yaml
+  - frontend.yaml
+
+# Scripts de inicialización de PostgreSQL (los mismos de Docker Compose)
+configMapGenerator:
+  - name: biblioteca-sql
+    files:
+      - ../init-multi-db/00-create_dbs.sql
+      - ../init-multi-db/01-usuarios.sql
+      - ../init-multi-db/02-catalogo.sql
+      - ../init-multi-db/03-recursos.sql
+  - name: biblioteca-postgres-init
+    files:
+      - 00-biblioteca-init.sh=../deploy/postgres-init.sh
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: biblioteca
+    includeSelectors: false
+
+# Imágenes en ECR, etiquetadas con el SHA del commit
+images:
+  - name: biblioteca-eureka
+    newTag: local
+  - name: biblioteca-ms-usuarios
+    newTag: local
+  - name: biblioteca-ms-catalogo
+    newTag: local
+  - name: biblioteca-ms-recursos
+    newTag: local
+  - name: biblioteca-api-gateway
+    newTag: local
+  - name: biblioteca-frontend
+    newTag: local

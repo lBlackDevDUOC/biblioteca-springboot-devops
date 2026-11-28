@@ -1,0 +1,17 @@
+# ============================================================
+# RESPONSABLES DEL CÓDIGO
+# ============================================================
+# GitHub pide la revisión de estos responsables en cada
+# Pull Request que modifique los archivos indicados.
+# ============================================================
+
+# Todo el repositorio
+*                         @lBlackDevDUOC
+
+# Pipeline, infraestructura y políticas de cumplimiento
+/.github/                 @lBlackDevDUOC
+/k8s/                     @lBlackDevDUOC
+/observabilidad/          @lBlackDevDUOC
+/scripts/                 @lBlackDevDUOC
+/deploy/                  @lBlackDevDUOC
+/.snyk                    @lBlackDevDUOC

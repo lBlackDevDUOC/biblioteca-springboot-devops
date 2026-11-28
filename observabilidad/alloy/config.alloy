@@ -1,0 +1,37 @@
+// ============================================================
+// GRAFANA ALLOY - Recolección de logs de los contenedores
+// ============================================================
+// Lee los logs de todos los contenedores de Docker y los envía
+// a Loki, etiquetados con el nombre del contenedor.
+// ============================================================
+
+// Contenedores en ejecución
+discovery.docker "contenedores" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// Etiqueta "contenedor" con el nombre sin la barra inicial
+discovery.relabel "contenedores" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "contenedor"
+  }
+}
+
+// Lectura de logs
+loki.source.docker "contenedores" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.contenedores.targets
+  relabel_rules = discovery.relabel.contenedores.rules
+  forward_to    = [loki.write.local.receiver]
+}
+
+// Envío a Loki
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

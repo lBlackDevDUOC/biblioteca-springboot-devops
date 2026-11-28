@@ -1,0 +1,21 @@
+# ============================================================
+# KIALI - Acceso público a la consola del service mesh
+# ============================================================
+# Kiali se instala con el addon de Istio en istio-system.
+# Este Service lo expone en <EXTERNAL-IP>:20001.
+# ============================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: kiali-lb
+  namespace: istio-system
+  labels:
+    app: kiali
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: kiali
+  ports:
+    - name: http
+      port: 20001
+      targetPort: 20001

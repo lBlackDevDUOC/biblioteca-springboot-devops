@@ -3,6 +3,9 @@ package cl.triskeledu.usuarios.service;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -60,20 +63,20 @@ public class AuthService {
         Usuario usuario = usuarioRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> {
                     log.warn("Intento de login con email inexistente: {}", request.getEmail());
-                    return new RuntimeException("Credenciales inválidas");
+                    return new BadCredentialsException("Credenciales inválidas");
                 });
 
         // 2. Verificar que esté activo
         if (usuario.getActivo() == null || !usuario.getActivo()) {
             log.warn("Intento de login con cuenta inactiva: {}", request.getEmail());
-            throw new RuntimeException("La cuenta está desactivada. Contacte al administrador.");
+            throw new DisabledException("La cuenta está desactivada. Contacte al administrador.");
         }
 
         // 3. Verificar bloqueo
         CredencialUsuario credencial = usuario.getCredencial();
         if (credencial != null && Boolean.TRUE.equals(credencial.getBloqueado())) {
             log.warn("Intento de login con cuenta bloqueada: {}", request.getEmail());
-            throw new RuntimeException("La cuenta está bloqueada por múltiples intentos fallidos. Contacte al administrador.");
+            throw new LockedException("La cuenta está bloqueada por múltiples intentos fallidos. Contacte al administrador.");
         }
 
         // 4. Validar contraseña
@@ -81,7 +84,7 @@ public class AuthService {
             // Incrementar intentos fallidos
             registrarIntentoFallido(usuario, credencial);
             log.warn("Contraseña incorrecta para: {}", request.getEmail());
-            throw new RuntimeException("Credenciales inválidas");
+            throw new BadCredentialsException("Credenciales inválidas");
         }
 
         // 5. Login exitoso: resetear intentos y registrar acceso
