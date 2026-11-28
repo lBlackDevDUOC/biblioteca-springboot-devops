@@ -1,0 +1,97 @@
+# ============================================================
+# MS-RECURSOS - Recursos físicos
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms-recursos
+  labels:
+    app: ms-recursos
+    version: v1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ms-recursos
+  template:
+    metadata:
+      labels:
+        # app y version: Kiali agrupa el tráfico con estas etiquetas
+        app: ms-recursos
+        version: v1
+      annotations:
+        # Prometheus lee las métricas de Micrometer
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "9003"
+        # La aplicación espera al sidecar de Istio antes de arrancar
+        proxy.istio.io/config: '{"holdApplicationUntilProxyStarts": true}'
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+      containers:
+        - name: ms-recursos
+          image: biblioteca-ms-recursos
+          ports:
+            - name: http
+              containerPort: 9003
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: EUREKA_URL
+              value: http://eureka:8761/eureka
+            # Credenciales desde el Secret biblioteca-secret (lo crea el pipeline)
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/recursos
+            - name: DB_USERNAME
+              value: postgres
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: biblioteca-secret
+                  key: POSTGRES_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: biblioteca-secret
+                  key: JWT_SECRET
+          resources:
+            requests:
+              cpu: 100m
+              memory: 320Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          # Spring Boot habilita /health/liveness y /health/readiness al detectar Kubernetes
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ms-recursos
+  labels:
+    app: ms-recursos
+spec:
+  selector:
+    app: ms-recursos
+  ports:
+    # El prefijo "http" le indica a Istio el protocolo
+    - name: http
+      port: 9003
+      targetPort: http

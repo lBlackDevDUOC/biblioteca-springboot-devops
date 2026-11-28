@@ -2,6 +2,25 @@
 
 Este archivo registra los cambios relevantes del proyecto organizados por versión.
 
+## [3.0.0] - 2026-11-28 - Evaluación Parcial 3: observabilidad y cumplimiento
+
+### Added
+- Métricas Prometheus (`micrometer-registry-prometheus`, `/actuator/prometheus`) en los 5 microservicios.
+- Stack de observabilidad en Docker Compose: Prometheus, Grafana, Loki, Alloy, Pushgateway y node-exporter (`observabilidad/`).
+- Dashboard de Grafana *Biblioteca - Observabilidad y CI/CD* con métricas de la aplicación, del servidor y del pipeline.
+- 5 reglas de alerta en Prometheus.
+- `scripts/metricas-ci.sh`: cobertura, pruebas, tiempo de despliegue y lead time enviados al Pushgateway.
+- Agente de Amazon CloudWatch (`deploy/cloudwatch-agent.json`) instalado por el pipeline.
+- Manifiestos de Kubernetes (`k8s/`) para EKS con Istio, Kiali, Prometheus, Grafana y Jaeger.
+- Etapa 0 de auditoría: Gitleaks, Hadolint, kubeconform y `scripts/auditoria-cumplimiento.sh` (13 controles).
+- Etapa 6 del pipeline: deploy en EKS con imágenes en ECR etiquetadas por commit.
+- `.github/CODEOWNERS`, plantilla de Pull Request, `scripts/proteger-rama-main.sh` y `scripts/demo-falla.sh`.
+- Documentación en `docs/observabilidad.md` y `docs/cumplimiento.md`.
+
+### Fixed
+- Login con credenciales inválidas, cuenta desactivada o bloqueada respondía 500; ahora responde 401 con el mensaje correspondiente.
+- Clave de prueba escrita en el workflow reemplazada por credenciales aleatorias generadas en cada ejecución.
+
 ## [2.0.0] - 2026-10-31 - Evaluación Parcial 2: pipeline CI/CD
 
 ### Added

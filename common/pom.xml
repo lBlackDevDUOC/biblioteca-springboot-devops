@@ -92,6 +92,13 @@
         </dependency>
         <!-- [SWAGGER-FIN] -->
 
+        <!-- [TEST] JUnit 5, Mockito y MockMvc para las pruebas de la librería común -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
     <build>

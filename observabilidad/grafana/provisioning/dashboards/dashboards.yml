@@ -1,0 +1,11 @@
+# Dashboards versionados en el repositorio (observabilidad/grafana/dashboards)
+apiVersion: 1
+
+providers:
+  - name: biblioteca
+    folder: Biblioteca
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

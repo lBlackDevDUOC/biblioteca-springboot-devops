@@ -1,0 +1,96 @@
+# Políticas de cumplimiento y auditoría
+
+Este documento describe las políticas de seguridad, calidad y gobernanza que el pipeline aplica de forma automática, y cómo se demuestra que el pipeline se detiene ante una falla crítica.
+
+## Dónde se aplica cada política
+
+```mermaid
+flowchart LR
+    PR[Pull Request a main] --> A0[0. Auditoría]
+    A0 --> S1[1. Snyk]
+    S1 --> T2[2. Pruebas + JaCoCo]
+    T2 --> Q3[3. SonarCloud]
+    Q3 --> D4[4. Docker]
+    D4 --> BP{Branch protection<br/>todos los checks en verde}
+    BP -->|sí| M[Merge a main]
+    BP -->|no| X[Merge bloqueado]
+    M --> E5[5. Deploy EC2]
+    M --> E6[6. Deploy EKS]
+```
+
+| Etapa | Herramienta | Política | Qué detiene el pipeline |
+| --- | --- | --- | --- |
+| 0 | **Gitleaks** | Ningún secreto en el código | Cualquier contraseña, token o clave detectada |
+| 0 | **Hadolint** | Dockerfiles con buenas prácticas | Cualquier advertencia (salvo DL3008, justificada en `.hadolint.yaml`) |
+| 0 | **kubeconform** | Manifiestos de Kubernetes válidos | Un recurso que no cumple el esquema de Kubernetes 1.31 |
+| 0 | **Auditoría propia** | 13 controles (tabla siguiente) | Cualquier control en FALLA |
+| 1 | **Snyk** | Sin vulnerabilidades críticas en dependencias | Una vulnerabilidad crítica sin excepción vigente |
+| 2 | **JUnit + JaCoCo** | Pruebas en verde y 80 % de cobertura en servicios | Una prueba fallida o cobertura bajo el mínimo |
+| 3 | **SonarCloud** | Quality Gate *Sonar way* | Nuevos bugs, vulnerabilidades, duplicación o cobertura insuficiente |
+| 4 | **Docker** | Imágenes multistage que compilan | Un error de build |
+| — | **Branch protection** | `main` solo cambia por PR con todos los checks en verde | Merge directo, force push o borrado de la rama |
+| — | **Dependabot** | Revisión semanal de dependencias | Abre PRs que pasan por todo el pipeline |
+
+## Auditoría automatizada
+
+[`scripts/auditoria-cumplimiento.sh`](../scripts/auditoria-cumplimiento.sh) corre en la etapa 0, genera el artefacto `reporte-auditoria` y publica la tabla en el resumen de cada ejecución.
+
+| ID | Control | Norma o buena práctica |
+| --- | --- | --- |
+| C01 | Documentación de operación y contribución (README, LICENSE, CONTRIBUTING, CODE_OF_CONDUCT, CHANGELOG) | ISO 27001 A.5.37 |
+| C02 | Gestión de cambios: CODEOWNERS y plantilla de Pull Request | ISO 27001 A.8.32 |
+| C03 | Sin archivos de credenciales versionados (`.env`, `.pem`, `.key`) | OWASP ASVS V14.3 |
+| C04 | Contraseñas y claves de Spring leídas desde variables de entorno | OWASP Top 10 A07 |
+| C05 | Docker Compose sin contraseñas por defecto | CIS Docker 4.10 |
+| C06 | Imagen de los microservicios con usuario no root | CIS Docker 4.1 |
+| C07 | Imágenes de terceros con versión fija (sin `latest`) | CIS Docker 4.2 / SLSA |
+| C08 | Límite de memoria en todos los contenedores | CIS Docker 5.10 |
+| C09 | Manifiestos K8s con límites de recursos y sondas de salud | CIS Kubernetes 5.7 |
+| C10 | Umbrales de calidad activos (JaCoCo ≥ 80 % y Quality Gate bloqueante) | ISO 25010 / ISO 27001 A.8.29 |
+| C11 | Excepciones de `.snyk` con fecha de vencimiento vigente | ISO 27001 A.8.8 |
+| C12 | Escaneo continuo de dependencias (Dependabot) | OWASP Top 10 A06 |
+| C13 | Rama `main` protegida | ISO 27001 A.8.4 |
+
+Se puede ejecutar en local con:
+
+```bash
+bash scripts/auditoria-cumplimiento.sh
+```
+
+## Branch protection en `main`
+
+[`scripts/proteger-rama-main.sh`](../scripts/proteger-rama-main.sh) configura la protección con la API de GitHub:
+
+- Solo se integra por Pull Request.
+- Checks obligatorios: Auditoría, Snyk, Pruebas + JaCoCo, SonarCloud y Docker.
+- Conversaciones del PR resueltas antes del merge.
+- Sin force push ni borrado de la rama.
+- Las reglas también aplican a los administradores.
+
+El control **C13** de la auditoría verifica en cada ejecución que la protección siga activa.
+
+## Demostración: el pipeline se detiene ante fallas críticas
+
+[`scripts/demo-falla.sh`](../scripts/demo-falla.sh) crea una rama desde `dev` con una falla intencional y abre un Pull Request a `main`:
+
+| Comando | Falla introducida | Etapa que la detiene |
+| --- | --- | --- |
+| `bash scripts/demo-falla.sh secreto` | Contraseña escrita en `ms-catalogo/application.yml` | **0. Auditoría** (control C04) |
+| `bash scripts/demo-falla.sh dependencia` | `log4j-core 2.14.1` (Log4Shell, CVE-2021-44228, crítica) | **1. Snyk** |
+| `bash scripts/demo-falla.sh prueba` | Una prueba de `UsuarioServiceTest` espera un resultado incorrecto | **2. Pruebas + JaCoCo** |
+
+En los tres casos:
+
+- Las etapas siguientes quedan en *skipped*.
+- **No se construyen imágenes ni se despliega.**
+- La **branch protection impide el merge** del PR.
+
+Después de revisar el resultado, el PR se cierra con `gh pr close <número> --delete-branch`.
+
+### Evidencia
+
+| Demostración | Pull Request | Resultado |
+| --- | --- | --- |
+| Credencial escrita | _(enlace al PR)_ | Detenido en 0. Auditoría |
+| Dependencia crítica | _(enlace al PR)_ | Detenido en 1. Snyk |
+| Prueba fallida | _(enlace al PR)_ | Detenido en 2. Pruebas |

@@ -1,0 +1,12 @@
+# ============================================================
+# NAMESPACE BIBLIOTECA
+# ============================================================
+# istio-injection=enabled: Istio agrega el sidecar Envoy a cada
+# pod, lo que entrega métricas, trazas y el grafo de Kiali.
+# ============================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: biblioteca
+  labels:
+    istio-injection: enabled

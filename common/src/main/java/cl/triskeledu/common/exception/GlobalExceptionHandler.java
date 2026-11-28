@@ -50,6 +50,29 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
     }
 
+    /**
+     * Login fallido: credenciales inválidas, cuenta desactivada o bloqueada.
+     * Antes llegaban como 500; se detectó en el dashboard de errores de Grafana.
+     */
+    @ExceptionHandler({
+        org.springframework.security.authentication.BadCredentialsException.class,
+        org.springframework.security.authentication.AccountStatusException.class
+    })
+    public ResponseEntity<ApiError> handleLoginFallido(
+            AuthenticationException ex,
+            HttpServletRequest request) {
+
+        ApiError error = ApiError.builder()
+                .timestamp(LocalDateTime.now())
+                .status(HttpStatus.UNAUTHORIZED.value())
+                .error(HttpStatus.UNAUTHORIZED.getReasonPhrase())
+                .message(ex.getMessage())
+                .path(request.getRequestURI())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
+    }
+
     // ─── 403 FORBIDDEN ────────────────────────────────────────────────────────
 
     /**

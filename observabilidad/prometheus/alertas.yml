@@ -1,0 +1,69 @@
+# ============================================================
+# ALERTAS DE PROMETHEUS
+# ============================================================
+# Se ven en Prometheus (Alerts) y en Grafana (Alerting > Alert rules).
+# ============================================================
+groups:
+
+  # Disponibilidad
+  - name: disponibilidad
+    rules:
+      - alert: MicroservicioCaido
+        expr: up{job="microservicios"} == 0
+        for: 1m
+        labels:
+          severidad: critica
+        annotations:
+          resumen: "{{ $labels.servicio }} no responde"
+          descripcion: "Prometheus no puede leer /actuator/prometheus de {{ $labels.servicio }} hace más de 1 minuto."
+
+  # Errores de la aplicación
+  - name: errores
+    rules:
+      - alert: TasaDeErrores5xxAlta
+        expr: |
+          sum by (servicio) (rate(http_server_requests_seconds_count{status=~"5..", uri!~"/actuator.*"}[5m]))
+            /
+          sum by (servicio) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m]))
+            > 0.05
+        for: 2m
+        labels:
+          severidad: alta
+        annotations:
+          resumen: "Más de 5 % de errores 5xx en {{ $labels.servicio }}"
+          descripcion: "Revisar los logs del servicio en Grafana (panel Logs con errores)."
+
+  # Recursos
+  - name: recursos
+    rules:
+      - alert: MemoriaHeapAlta
+        expr: |
+          sum by (servicio) (jvm_memory_used_bytes{area="heap"})
+            /
+          sum by (servicio) (jvm_memory_max_bytes{area="heap"}) > 0.90
+        for: 5m
+        labels:
+          severidad: alta
+        annotations:
+          resumen: "Heap de {{ $labels.servicio }} sobre 90 %"
+          descripcion: "Posible fuga de memoria o límite -Xmx insuficiente."
+
+      - alert: CpuServidorAlta
+        expr: 100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 85
+        for: 5m
+        labels:
+          severidad: media
+        annotations:
+          resumen: "CPU de la EC2 sobre 85 %"
+          descripcion: "Evaluar escalar la instancia o revisar procesos con alto consumo."
+
+  # Calidad del pipeline
+  - name: calidad
+    rules:
+      - alert: CoberturaBajoUmbral
+        expr: biblioteca_ci_cobertura_servicios_ratio < 0.80
+        labels:
+          severidad: media
+        annotations:
+          resumen: "Cobertura de {{ $labels.modulo }} bajo 80 %"
+          descripcion: "La política de calidad exige 80 % de cobertura en la capa de servicios."

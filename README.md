@@ -5,7 +5,12 @@
 
 Sistema de biblioteca construido con una **arquitectura de microservicios en Spring Boot**: usuarios, catálogo de libros y recursos físicos, con un API Gateway, descubrimiento de servicios con Eureka, PostgreSQL y una vista web.
 
-Lo uso para la **Evaluación Parcial 2 de Ingeniería DevOps (DOY0101)**. El foco está en automatizar todo el ciclo de vida del proyecto: cada cambio pasa por análisis de seguridad, pruebas unitarias con cobertura, análisis de calidad, construcción de imágenes Docker y despliegue automático en AWS EC2.
+Lo uso para las **Evaluaciones Parciales 2 y 3 de Ingeniería DevOps (DOY0101)**. El foco está en automatizar todo el ciclo de vida del proyecto: cada cambio pasa por auditoría de cumplimiento, análisis de seguridad, pruebas unitarias con cobertura, análisis de calidad, construcción de imágenes Docker y despliegue automático en AWS (EC2 con Docker Compose y EKS con Kubernetes). Una vez desplegado, el sistema se monitorea con Prometheus, Grafana, Loki, CloudWatch y Kiali.
+
+**Documentación de la EP3:**
+
+- [docs/observabilidad.md](docs/observabilidad.md): monitoreo, logs, dashboard, alertas y decisiones técnicas.
+- [docs/cumplimiento.md](docs/cumplimiento.md): políticas de cumplimiento, auditoría automatizada y demostración de que el pipeline se detiene.
 
 ## Arquitectura
 
@@ -36,26 +41,30 @@ Todos los servicios corren como contenedores en una sola instancia EC2, orquesta
 ## Flujo CI/CD
 
 ```text
-dev ──► Pull Request ──► main ──► GitHub Actions ──► AWS EC2
+dev ──► Pull Request ──► main ──► GitHub Actions ──► AWS (EC2 + EKS)
 ```
 
 El pipeline está en [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) y sigue este orden:
 
 | # | Etapa | Qué hace | Si falla… |
 | --- | --- | --- | --- |
+| 0 | **Auditoría de cumplimiento** | Gitleaks (secretos), Hadolint (Dockerfiles), kubeconform (manifiestos K8s) y 13 controles de políticas | Se detiene con cualquier secreto, Dockerfile inseguro o política incumplida |
 | 1 | **Snyk** | Busca vulnerabilidades en las dependencias Maven de los 7 módulos | Se detiene con cualquier vulnerabilidad crítica; las altas quedan como alerta |
 | 2 | **Pruebas + JaCoCo** | Ejecuta las pruebas JUnit 5 + Mockito y genera la cobertura (XML y HTML) | Se detiene si una prueba falla o un servicio baja del 80 % de cobertura |
 | 3 | **SonarCloud** | Analiza bugs, vulnerabilidades, code smells y cobertura | Se detiene si no se cumple el Quality Gate |
-| 4 | **Docker multistage** | Valida el `docker-compose.yml` y construye las imágenes | Se detiene si alguna imagen no compila |
-| 5 | **Deploy EC2** | Copia el proyecto por SSH a la EC2 y ejecuta `docker compose up -d` | Muestra `docker compose logs` y `ps` para diagnosticar |
+| 4 | **Docker multistage** | Valida Compose y Prometheus, y construye las imágenes | Se detiene si alguna imagen o configuración falla |
+| 5 | **Deploy EC2** | Despliega por SSH con `docker compose up -d`, verifica la observabilidad, configura CloudWatch y publica las métricas del pipeline en Grafana | Muestra `docker compose logs` y `ps` para diagnosticar |
+| 6 | **Deploy EKS** | Publica las imágenes en ECR, instala Istio + Kiali + Prometheus + Grafana + Jaeger y despliega los manifiestos de `k8s/` | Muestra pods, eventos y logs del clúster |
 
 Cuándo corre cada etapa:
 
 | Evento | Etapas |
 | --- | --- |
-| Push a `dev` | 1 → 2 → 4 |
-| Pull Request de `dev` a `main` | 1 → 2 → 3 → 4 |
-| Push (merge) a `main` | 1 → 2 → 3 → 4 → 5 |
+| Push a `dev` | 0 → 1 → 2 → 4 |
+| Pull Request de `dev` a `main` | 0 → 1 → 2 → 3 → 4 |
+| Push (merge) a `main` | 0 → 1 → 2 → 3 → 4 → 5 y 6 |
+
+La etapa 6 corre solo si existe la variable del repositorio `EKS_CLUSTER_NAME`.
 
 SonarCloud corre en los Pull Requests y en `main` porque el plan gratuito solo analiza la rama principal y los PR. Los cambios igual se revisan antes de llegar a `main`, porque el Quality Gate del PR bloquea el merge.
 
@@ -70,9 +79,10 @@ Las pruebas están en `src/test` de cada microservicio y usan **JUnit 5 + Mockit
 | `UsuarioServiceTest` | CRUD de usuarios, email único, activar y desactivar | 97 % |
 | `RecursoFisicoServiceTest` | SKU único, ISBN validado contra el catálogo, integridad referencial | 100 % |
 | `LibroProyeccionServiceTest` | Copia local de libros e integridad referencial | 100 % |
+| `GlobalExceptionHandlerTest` | Login fallido responde 401 con el motivo (credenciales, cuenta desactivada o bloqueada) | — |
 | `*ApplicationTests` | Que el contexto de Spring levante en cada microservicio | — |
 
-En total son **71 pruebas**. Para que corran sin PostgreSQL ni Eureka, cada microservicio tiene un perfil de pruebas (`src/test/resources/application-test.yml`) con H2 en memoria.
+En total son **75 pruebas**. Para que corran sin PostgreSQL ni Eureka, cada microservicio tiene un perfil de pruebas (`src/test/resources/application-test.yml`) con H2 en memoria.
 
 **Política de calidad**, aplicada por **JaCoCo** en el `pom.xml` padre:
 
@@ -124,16 +134,19 @@ Cada cambio se puede seguir desde el código hasta el servidor:
 
 ## Levantar el proyecto en local
 
-Requisitos: Docker Desktop con al menos 4 GB de RAM asignados.
+Requisitos: Docker Desktop con al menos 6 GB de RAM asignados.
 
 ```bash
-cp .env.example .env      # edita POSTGRES_PASSWORD y JWT_SECRET
+cp .env.example .env      # edita POSTGRES_PASSWORD, JWT_SECRET y GRAFANA_ADMIN_PASSWORD
 docker compose up -d --build --wait
 ```
 
 - Frontend: <http://localhost/>
 - Eureka: <http://localhost:8761/>
 - Estado del Gateway: <http://localhost/gateway-health>
+- Grafana: <http://localhost:3000/>
+- Prometheus: <http://localhost:9090/> (alertas en *Alerts*)
+- Métricas de un servicio: `docker exec biblioteca-prometheus wget -qO- http://ms-usuarios:9001/actuator/prometheus`
 
 Usuario de prueba de los datos iniciales: `ana@administrador.cl` / `Biblio@2026` (login en `POST /api/v1/auth/login`). Las colecciones de Postman están en [`postman/`](postman).
 
@@ -146,9 +159,9 @@ docker compose down -v     # detener y borrar la base de datos
 
 ## Despliegue en AWS EC2
 
-**Instancia:** Amazon Linux 2023, **t3.medium** recomendada (mínimo t3.small: 2 GB de RAM + el swap que crea el script), con IP elástica para que la dirección no cambie entre sesiones del Learner Lab.
+**Instancia:** Amazon Linux 2023, **t3.medium** (4 GB de RAM: la aplicación más el stack de observabilidad son 13 contenedores), con IP elástica para que la dirección no cambie entre sesiones del Learner Lab, y el rol IAM **LabInstanceProfile** para CloudWatch.
 
-**Security Group:** puerto 22 (SSH, para GitHub Actions) y 80 (HTTP). El 8761 es opcional, para ver Eureka.
+**Security Group:** puerto 22 (SSH, para GitHub Actions), 80 (aplicación) y **3000 (Grafana)**. El 8761 es opcional, para ver Eureka.
 
 **User Data:** el contenido de [`deploy/ec2-user-data.sh`](deploy/ec2-user-data.sh). Instala Docker, Docker Compose, Buildx y 2 GB de swap, y deja el marcador `/opt/biblioteca/.bootstrap-ready` que el pipeline espera antes de desplegar.
 
@@ -163,10 +176,58 @@ docker compose down -v     # detener y borrar la base de datos
 | `AWS_SSH_KEY` | Contenido completo de la clave privada `.pem` |
 | `POSTGRES_PASSWORD` | Contraseña de PostgreSQL en la EC2 |
 | `JWT_SECRET` | Clave JWT en Base64 (`openssl rand -base64 48`) |
+| `GRAFANA_ADMIN_PASSWORD` | Contraseña del administrador de Grafana |
 
 > Nunca subas al repositorio archivos `.pem`, `.env`, contraseñas ni tokens.
 
-Después de un deploy correcto la aplicación queda en `http://<IP-ELASTICA>/`.
+Después de un deploy correcto:
+
+- Aplicación: `http://<IP-ELASTICA>/`
+- Grafana: `http://<IP-ELASTICA>:3000/` (lectura sin login; usuario `admin` para editar)
+
+## Observabilidad
+
+Resumen (detalle en [docs/observabilidad.md](docs/observabilidad.md)):
+
+- **Métricas:** los 5 microservicios exponen `/actuator/prometheus` (Micrometer) y Prometheus las lee cada 15 s, junto con la CPU, memoria y disco de la EC2 (node-exporter).
+- **Logs:** Grafana Alloy envía los logs de todos los contenedores a Loki.
+- **Dashboard:** *Biblioteca - Observabilidad y CI/CD* en Grafana, versionado en `observabilidad/grafana/dashboards/`. Muestra disponibilidad, peticiones, errores 4xx/5xx, latencia, CPU, memoria, logs y las **métricas del pipeline**: tiempo de despliegue, *lead time*, cobertura de pruebas y pruebas fallidas.
+- **Alertas:** 5 reglas en `observabilidad/prometheus/alertas.yml` (servicio caído, errores 5xx, memoria, CPU y cobertura).
+- **CloudWatch:** el deploy instala el agente en la EC2 y publica métricas (`Biblioteca/EC2`) y logs (`/biblioteca/contenedores`).
+- **Kubernetes:** en EKS, Istio + Kiali muestran el grafo de tráfico entre servicios, con métricas en Prometheus y trazas en Jaeger.
+
+## Cumplimiento y auditoría
+
+Resumen (detalle en [docs/cumplimiento.md](docs/cumplimiento.md)):
+
+- **Etapa 0 del pipeline:** Gitleaks, Hadolint, kubeconform y [`scripts/auditoria-cumplimiento.sh`](scripts/auditoria-cumplimiento.sh), con 13 controles asociados a OWASP, CIS Docker/Kubernetes e ISO 27001.
+- **Branch protection** en `main` ([`scripts/proteger-rama-main.sh`](scripts/proteger-rama-main.sh)): solo PR, con todos los checks en verde y sin force push.
+- **CODEOWNERS** y **plantilla de Pull Request** con checklist de cumplimiento.
+- **Demostración de fallas** ([`scripts/demo-falla.sh`](scripts/demo-falla.sh)): una credencial escrita, una dependencia crítica (Log4Shell) o una prueba fallida detienen el pipeline antes de desplegar.
+
+## Despliegue en Kubernetes (AWS EKS)
+
+Los manifiestos están en [`k8s/`](k8s), agrupados con `kustomization.yaml`:
+
+| Recurso | Detalle |
+| --- | --- |
+| `namespace.yaml` | Namespace `biblioteca` con `istio-injection=enabled` |
+| `postgres.yaml` | StatefulSet de PostgreSQL con los mismos scripts de `init-multi-db/` (ConfigMap) |
+| `eureka`, `ms-*`, `api-gateway` | Deployments con sondas de Actuator, límites de recursos, usuario no root, anotaciones de Prometheus y etiquetas `app`/`version` para Kiali |
+| `frontend.yaml` | Nginx expuesto con un Service `LoadBalancer` |
+| `istio/kiali-lb.yaml`, `istio/grafana-lb.yaml` | Acceso público a Kiali (`:20001`) y a la Grafana de Istio (`:3000`) |
+
+**Clúster:** EKS en el Learner Lab, con el rol **LabRole** para el clúster y para el grupo de nodos (3 nodos `t3.medium`).
+
+**Configuración en GitHub:**
+
+| Tipo | Nombre | Valor |
+| --- | --- | --- |
+| Variable | `EKS_CLUSTER_NAME` | Nombre del clúster (activa la etapa 6) |
+| Variable | `AWS_REGION` | `us-east-1` (opcional) |
+| Secret | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Credenciales de *AWS Details* del Learner Lab (cambian en cada sesión) |
+
+El pipeline publica las imágenes en ECR con el SHA del commit, instala Istio 1.26 con sus addons, crea el Secret de la aplicación desde los GitHub Secrets, aplica los manifiestos, espera que todos los pods estén listos y deja en el resumen de la ejecución las URLs del frontend, Kiali y Grafana.
 
 ## Estado del proyecto
 
@@ -186,13 +247,28 @@ Después de un deploy correcto la aplicación queda en `http://<IP-ELASTICA>/`.
 - [x] Stack completo probado en local: 7 contenedores `healthy`, login JWT y consultas a los 3 microservicios.
 
 - [x] SonarCloud configurado con análisis desde el pipeline.
-- [x] EC2 `t3.small` con IP elástica y User Data.
-- [x] Los 7 GitHub Secrets cargados.
+- [x] EC2 con IP elástica y User Data; primer despliegue en EC2 completado.
+
+**EP3 - Observabilidad y cumplimiento (hecho):**
+
+- [x] Métricas Prometheus (`/actuator/prometheus`) en los 5 microservicios.
+- [x] Stack de observabilidad en Docker Compose: Prometheus, Grafana, Loki, Alloy, Pushgateway y node-exporter.
+- [x] Dashboard de Grafana con disponibilidad, errores, latencia, CPU, memoria, logs y métricas del pipeline (tiempo de despliegue, *lead time*, cobertura y pruebas).
+- [x] 5 reglas de alerta en Prometheus.
+- [x] Agente de CloudWatch con métricas y logs de la EC2, instalado por el pipeline.
+- [x] Manifiestos de Kubernetes para EKS con Istio, Kiali, Prometheus, Grafana y Jaeger, desplegados por el pipeline (etapa 6).
+- [x] Etapa 0 de auditoría: Gitleaks, Hadolint, kubeconform y 13 controles de cumplimiento.
+- [x] CODEOWNERS, plantilla de Pull Request y script de branch protection.
+- [x] Script de demostración de fallas críticas (secreto, dependencia y prueba).
+- [x] Corrección detectada con el dashboard: el login fallido respondía 500 y ahora responde 401 (con 4 pruebas nuevas en `common`, 75 en total).
+- [x] Probado en local: 13 contenedores `healthy`, 8/8 objetivos de Prometheus en `up`, logs en Loki y dashboard con datos.
 
 **Pendiente:**
 
-- [ ] Activar Dependabot alerts y security updates en *Settings → Code security*.
-- [ ] Merge del Pull Request `dev` → `main` para el primer despliegue en EC2.
+- [ ] Activar la branch protection en `main` (`bash scripts/proteger-rama-main.sh`).
+- [ ] Ejecutar las demostraciones de falla y agregar los enlaces en [docs/cumplimiento.md](docs/cumplimiento.md#evidencia).
+- [ ] Crear el clúster EKS y cargar las credenciales del Learner Lab para la etapa 6.
+- [ ] Alarma de CloudWatch con notificación SNS por correo.
 - [ ] Migración a Spring Boot 4 para cerrar las alertas de severidad alta (deuda técnica).
 
 ## Documentación del repositorio

@@ -62,7 +62,7 @@ management:
     web:
       base-path: /actuator
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       show-details: always
@@ -104,7 +104,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,env,loggers
+        include: health,info,metrics,env,loggers,prometheus
 
 # ════════════════════════════════════════════════════════════
 # PERFIL: Producción

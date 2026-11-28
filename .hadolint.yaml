@@ -1,0 +1,11 @@
+# ============================================================
+# HADOLINT - Buenas prácticas en Dockerfiles
+# ============================================================
+# El pipeline falla con cualquier advertencia o error.
+# ============================================================
+failure-threshold: warning
+
+ignored:
+  # Fijar la versión de curl en apt-get rompe el build cada vez que
+  # Ubuntu rota las versiones del repositorio; la imagen base sí va fija.
+  - DL3008

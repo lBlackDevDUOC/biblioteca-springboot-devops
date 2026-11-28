@@ -1,0 +1,52 @@
+# ============================================================
+# PROMETHEUS - Recolección de métricas
+# ============================================================
+# Fuentes:
+#   - Microservicios Spring Boot   -> /actuator/prometheus
+#   - Pushgateway                  -> métricas del pipeline CI/CD
+#   - node-exporter                -> CPU, memoria y disco de la EC2
+# ============================================================
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    proyecto: biblioteca
+
+# Reglas de alerta (disponibilidad, errores, recursos y calidad)
+rule_files:
+  - /etc/prometheus/alertas.yml
+
+scrape_configs:
+
+  # Microservicios Spring Boot (Actuator + Micrometer)
+  - job_name: microservicios
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["eureka:8761"]
+        labels: { servicio: eureka }
+      - targets: ["api-gateway:9000"]
+        labels: { servicio: api-gateway }
+      - targets: ["ms-usuarios:9001"]
+        labels: { servicio: ms-usuarios }
+      - targets: ["ms-catalogo:9002"]
+        labels: { servicio: ms-catalogo }
+      - targets: ["ms-recursos:9003"]
+        labels: { servicio: ms-recursos }
+
+  # Métricas del pipeline CI/CD (tiempo de despliegue, cobertura, pruebas)
+  - job_name: pipeline-ci-cd
+    honor_labels: true
+    static_configs:
+      - targets: ["pushgateway:9091"]
+
+  # Recursos del servidor EC2
+  - job_name: servidor
+    static_configs:
+      - targets: ["node-exporter:9100"]
+        labels: { servicio: ec2 }
+
+  # Prometheus se monitorea a sí mismo
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

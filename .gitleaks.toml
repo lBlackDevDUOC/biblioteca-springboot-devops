@@ -1,0 +1,17 @@
+# ============================================================
+# GITLEAKS - Detección de secretos en el código
+# ============================================================
+# Usa todas las reglas por defecto de Gitleaks y solo permite
+# las claves de prueba de los perfiles de test (H2, sin datos
+# reales), que no se usan en ningún entorno desplegado.
+# ============================================================
+title = "Biblioteca - reglas de secretos"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Claves JWT de los perfiles de pruebas unitarias"
+paths = [
+  '''(^|/)src/test/resources/application-test\.yml$''',
+]
