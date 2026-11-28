@@ -571,7 +571,7 @@ jobs:
     env:
       AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
       EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME }}
-      ISTIO_VERSION: "1.26.2"
+      ISTIO_VERSION: "1.31.4"
       NAMESPACE: biblioteca
       SERVICIOS: "eureka ms-usuarios ms-catalogo ms-recursos api-gateway frontend"
 
@@ -612,6 +612,7 @@ jobs:
           kubectl get nodes -o wide
 
       # Istio con perfil demo y recursos mínimos (material 3.2.2 del curso)
+      # Versión 1.31: la 1.26 del material no soporta Kubernetes 1.37
       # accessLogFile: cada sidecar registra las peticiones en sus logs
       - name: Instalar Istio
         run: |

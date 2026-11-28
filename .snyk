@@ -1,9 +1,11 @@
 # ============================================================
 # POLÍTICA DE SNYK - Excepciones justificadas
 # ============================================================
-# Solo vulnerabilidades sin versión corregida disponible para
-# Spring Framework 6.2 (Spring Boot 3.5) y que no aplican a este
-# proyecto. Cada excepción vence y se vuelve a revisar.
+# Solo vulnerabilidades sin versión corregida para la línea
+# Spring Boot 3.5 / Spring Framework 6.2 / Spring Security 6.5
+# (el arreglo existe solo en Spring Boot 4). Cada excepción
+# documenta su mitigación y vence para volver a revisarla.
+# Deuda técnica asociada: migración a Spring Boot 4.
 # ============================================================
 version: v1.25.0
 ignore:
@@ -16,4 +18,45 @@ ignore:
           La corrección existe solo en Spring Framework 7 (Spring Boot 4).
         expires: 2027-01-31T00:00:00.000Z
         created: 2026-10-31T00:00:00.000Z
+
+  # CVE-2026-59273 - Spring Security Web 6.5: Eval Injection
+  SNYK-JAVA-ORGSPRINGFRAMEWORKSECURITY-22729313:
+    - '*':
+        reason: >-
+          Corrección solo en Spring Security 7 (Spring Boot 4). Mitigación:
+          las reglas de autorización son estáticas en SecurityConfig, sin
+          expresiones construidas con datos del usuario. Migración a Boot 4 planificada.
+        expires: 2026-12-31T00:00:00.000Z
+        created: 2026-11-28T00:00:00.000Z
+
+  # CVE-2026-59414 - Spring Boot: decisiones de autorización con rutas no canónicas
+  SNYK-JAVA-ORGSPRINGFRAMEWORKBOOT-22756768:
+    - '*':
+        reason: >-
+          Corrección solo en Spring Boot 4. Mitigación: ms-usuarios, ms-catalogo,
+          ms-recursos y api-gateway no publican puertos (red interna de Docker /
+          Service ClusterIP); el tráfico entra por Nginx y el API Gateway. Solo Eureka
+          publica el 8761 para su dashboard. Migración a Boot 4 planificada.
+        expires: 2026-12-31T00:00:00.000Z
+        created: 2026-11-28T00:00:00.000Z
+
+  # CVE-2026-59414 - Spring Boot Actuator: decisiones de autorización con rutas no canónicas
+  SNYK-JAVA-ORGSPRINGFRAMEWORKBOOT-22756767:
+    - '*':
+        reason: >-
+          Corrección solo en Spring Boot 4. Mitigación: con el perfil prod (EC2 y
+          EKS) Actuator expone solo health, info y prometheus, sin endpoints de
+          escritura, y solo Eureka publica su puerto. Migración a Boot 4 planificada.
+        expires: 2026-12-31T00:00:00.000Z
+        created: 2026-11-28T00:00:00.000Z
+
+  # CVE-2026-59411 - Spring Boot Actuator: función crítica sin autenticación
+  SNYK-JAVA-ORGSPRINGFRAMEWORKBOOT-22729029:
+    - '*':
+        reason: >-
+          Corrección solo en Spring Boot 4. Mitigación: con el perfil prod (EC2 y
+          EKS) no se exponen endpoints sensibles de Actuator (env, heapdump,
+          shutdown, loggers); solo health, info y prometheus. Migración a Boot 4 planificada.
+        expires: 2026-12-31T00:00:00.000Z
+        created: 2026-11-28T00:00:00.000Z
 patch: {}

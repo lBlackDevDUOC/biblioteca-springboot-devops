@@ -217,7 +217,7 @@ Los manifiestos están en [`k8s/`](k8s), agrupados con `kustomization.yaml`:
 | `frontend.yaml` | Nginx expuesto con un Service `LoadBalancer` |
 | `istio/kiali-lb.yaml`, `istio/grafana-lb.yaml` | Acceso público a Kiali (`:20001`) y a la Grafana de Istio (`:3000`) |
 
-**Clúster:** EKS en el Learner Lab, con el rol **LabRole** para el clúster y para el grupo de nodos (3 nodos `t3.medium`).
+**Clúster:** `biblioteca-eks` en el Learner Lab (us-east-1, subredes de us-east-1a/b/c), con el rol **LabEksClusterRole** para el clúster y **LabEksNodeRole** para el grupo de nodos (3 nodos `t3.medium`).
 
 **Configuración en GitHub:**
 
@@ -227,7 +227,7 @@ Los manifiestos están en [`k8s/`](k8s), agrupados con `kustomization.yaml`:
 | Variable | `AWS_REGION` | `us-east-1` (opcional) |
 | Secret | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Credenciales de *AWS Details* del Learner Lab (cambian en cada sesión) |
 
-El pipeline publica las imágenes en ECR con el SHA del commit, instala Istio 1.26 con sus addons, crea el Secret de la aplicación desde los GitHub Secrets, aplica los manifiestos, espera que todos los pods estén listos y deja en el resumen de la ejecución las URLs del frontend, Kiali y Grafana.
+El pipeline publica las imágenes en ECR con el SHA del commit, instala Istio 1.31 (la versión del material del curso, 1.26, no soporta Kubernetes 1.37 del clúster) con sus addons, crea el Secret de la aplicación desde los GitHub Secrets, aplica los manifiestos, espera que todos los pods estén listos y deja en el resumen de la ejecución las URLs del frontend, Kiali y Grafana.
 
 ## Estado del proyecto
 

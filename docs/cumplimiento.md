@@ -87,7 +87,22 @@ En los tres casos:
 
 Después de revisar el resultado, el PR se cierra con `gh pr close <número> --delete-branch`.
 
-### Evidencia
+### Bloqueo real: vulnerabilidades críticas nuevas (PR #17)
+
+El primer pipeline del Pull Request de la EP3 ([#17](https://github.com/lBlackDevDUOC/biblioteca-springboot-devops/pull/17)) se detuvo en **1. Snyk**: entre la EP2 y la EP3 se publicaron vulnerabilidades críticas nuevas en dependencias que antes estaban limpias. Las etapas siguientes quedaron en *skipped*, nada se desplegó y la branch protection bloqueó el merge.
+
+| Hallazgo | Decisión |
+| --- | --- |
+| PostgreSQL JDBC 42.7.12: 4 críticas (SQL Injection, Failing Open, NUL byte) | **Corregido:** actualización a 42.7.15 |
+| Spring Security 6.5.11: Eval Injection (CVE-2026-59273) | **Excepción temporal** hasta el 2026-12-31: arreglo solo en Spring Security 7 |
+| Spring Boot 3.5.15: rutas no canónicas en autorización (CVE-2026-59414, 2 alertas) | **Excepción temporal** hasta el 2026-12-31: arreglo solo en Spring Boot 4 |
+| Spring Boot Actuator 3.5.15: función crítica sin autenticación (CVE-2026-59411) | **Excepción temporal** hasta el 2026-12-31: arreglo solo en Spring Boot 4 |
+
+Cada excepción está en [`.snyk`](../.snyk) con su mitigación (puertos no publicados, Actuator limitado a `health`, `info` y `prometheus` en `prod`). El control **C11** de la auditoría hace fallar el pipeline cuando una excepción vence, lo que obliga a volver a revisarla. La migración a Spring Boot 4 queda como deuda técnica para cerrarlas de forma definitiva.
+
+Además, el primer push de la EP3 a `dev` se detuvo en **0. Auditoría** porque el control **C13** detectó que `main` aún no tenía branch protection.
+
+### Evidencia de las demostraciones
 
 | Demostración | Pull Request | Resultado |
 | --- | --- | --- |
