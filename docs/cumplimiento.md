@@ -104,8 +104,10 @@ Además, el primer push de la EP3 a `dev` se detuvo en **0. Auditoría** porque 
 
 ### Evidencia de las demostraciones
 
-| Demostración | Pull Request | Resultado |
-| --- | --- | --- |
-| Credencial escrita | _(enlace al PR)_ | Detenido en 0. Auditoría |
-| Dependencia crítica | _(enlace al PR)_ | Detenido en 1. Snyk |
-| Prueba fallida | _(enlace al PR)_ | Detenido en 2. Pruebas |
+| Demostración | Pull Request | Ejecución | Resultado |
+| --- | --- | --- | --- |
+| Credencial escrita | [#19](https://github.com/lBlackDevDUOC/biblioteca-springboot-devops/pull/19) | [run](https://github.com/lBlackDevDUOC/biblioteca-springboot-devops/actions/runs/46199628272) | Detenido en **0. Auditoría**: control C04 en FALLA (`ms-catalogo/src/main/resources/application.yml:13`) |
+| Dependencia crítica | [#20](https://github.com/lBlackDevDUOC/biblioteca-springboot-devops/pull/20) | [run](https://github.com/lBlackDevDUOC/biblioteca-springboot-devops/actions/runs/46199646536) | Detenido en **1. Snyk**: *Remote Code Execution* crítica en `log4j-core@2.14.1` (Log4Shell) |
+| Prueba fallida | [#21](https://github.com/lBlackDevDUOC/biblioteca-springboot-devops/pull/21) | [run](https://github.com/lBlackDevDUOC/biblioteca-springboot-devops/actions/runs/46199662596) | Detenido en **2. Pruebas**: `UsuarioServiceTest.findAllDevuelveTodosLosUsuarios` (`expected: <3> but was: <2>`) |
+
+En los tres casos las etapas siguientes quedaron en *skipped*, no se construyeron imágenes ni se desplegó, y la branch protection dejó el merge **bloqueado**. Los Pull Requests se cerraron sin integrar.
