@@ -53,7 +53,7 @@ jobs:
 
     steps:
       - name: Descargar código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Secretos en el código (Gitleaks, reglas en .gitleaks.toml)
       - name: Secretos en el código (Gitleaks)
@@ -104,7 +104,7 @@ jobs:
 
     steps:
       - name: Descargar código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Java ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v4
@@ -162,7 +162,7 @@ jobs:
 
     steps:
       - name: Descargar código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Java ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v4
@@ -217,7 +217,7 @@ jobs:
 
     steps:
       - name: Descargar código (historial completo)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -259,7 +259,7 @@ jobs:
 
     steps:
       - name: Descargar código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Credenciales aleatorias solo para validar y construir (no se despliegan)
       - name: Credenciales temporales de validación
@@ -335,7 +335,7 @@ jobs:
         run: echo "DEPLOY_INICIO=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Descargar código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Preparar clave SSH
         shell: bash
@@ -581,7 +581,7 @@ jobs:
 
     steps:
       - name: Descargar código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Credenciales temporales de AWS Academy (GitHub Secrets)
       - name: Credenciales de AWS
