@@ -9,7 +9,7 @@
 # ------------------------------------------------------------
 # ETAPA 1: DEPENDENCIAS
 # ------------------------------------------------------------
-FROM maven:3.9.9-eclipse-temurin-21 AS dependencies
+FROM maven:3.10.0-eclipse-temurin-27 AS dependencies
 
 WORKDIR /workspace
 
