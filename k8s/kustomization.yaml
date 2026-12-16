@@ -21,6 +21,7 @@ resources:
   - ms-recursos.yaml
   - api-gateway.yaml
   - frontend.yaml
+  - hpa.yaml
 
 # Scripts de inicialización de PostgreSQL (los mismos de Docker Compose)
 configMapGenerator:
