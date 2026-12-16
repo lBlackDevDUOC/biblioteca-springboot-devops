@@ -50,6 +50,18 @@ RUN mvn -B -pl "${MODULE}" -am clean package -DskipTests \
     && cp "${MODULE}"/target/*.jar /tmp/app.jar
 
 # ------------------------------------------------------------
+# ETAPA DE PRUEBAS (solo con --target pruebas)
+# ------------------------------------------------------------
+# Pruebas unitarias JUnit y umbral de cobertura JaCoCo de todos
+# los módulos, dentro del contenedor y con el perfil "test" (H2).
+# El pipeline la construye antes de publicar las imágenes: si una
+# prueba falla, el build falla y no se publica nada.
+# La imagen final (runtime) no depende de esta etapa.
+FROM build AS pruebas
+
+RUN mvn -B verify
+
+# ------------------------------------------------------------
 # ETAPA 3: RUNTIME
 # ------------------------------------------------------------
 FROM eclipse-temurin:21-jre-jammy AS runtime
