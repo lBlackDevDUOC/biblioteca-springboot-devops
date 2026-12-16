@@ -1,0 +1,29 @@
+# ============================================================
+# EXCEPCIONES DEL ESCANEO DE IMÁGENES (Trivy)
+# ============================================================
+# Las mismas vulnerabilidades aceptadas temporalmente en .snyk,
+# con su justificación y fecha de vencimiento en ese archivo.
+# Se eliminan al migrar a Spring Boot 4.
+# ============================================================
+
+# Spring Framework: XsltView (no se usa en el proyecto) - vence 2027-01-31
+CVE-2026-47884 exp:2027-01-31
+
+# Spring Security Web 6.5: Eval Injection - vence 2026-12-31
+CVE-2026-59273 exp:2026-12-31
+
+# Spring Boot / Actuator: rutas no canónicas - vence 2026-12-31
+CVE-2026-59414 exp:2026-12-31
+
+# Spring Boot Actuator: función crítica sin autenticación - vence 2026-12-31
+CVE-2026-59411 exp:2026-12-31
+
+# Spring Framework 6.2: corrupción de stream en Server-Sent Events con view fragments.
+# Corregida solo en Spring Framework 7 (Spring Boot 4). El proyecto no usa SSE
+# (sin SseEmitter, ServerSentEvent ni FragmentsRendering) - vence 2026-12-31
+CVE-2026-47890 exp:2026-12-31
+
+# Spring Framework 6.2: bypass de predicados de cabecera en endpoints funcionales de WebFlux.
+# Corregida solo en Spring Framework 7. El proyecto no define RouterFunction; el Gateway
+# usa rutas de Spring Cloud Gateway - vence 2026-12-31
+CVE-2026-47892 exp:2026-12-31

@@ -1,30 +1,36 @@
 # ============================================================
 # BIBLIOTECA - PIPELINE CI/CD
 # ============================================================
-# Flujo:  dev -> Pull Request -> main -> AWS (EC2 y EKS)
+# Flujo de ramas (Git Flow, ver docs/estrategia-ramas.md):
+#   feature/* -> PR -> develop -> PR -> main -> AWS (EC2 y EKS)
+#   hotfix/*  -> PR -> main (y luego main -> develop)
 #
 #   0. Auditoría     secretos, Dockerfiles, manifiestos K8s y políticas
 #   1. Snyk          vulnerabilidades en dependencias Maven
 #   2. Pruebas       JUnit 5 + Mockito con cobertura JaCoCo
 #   3. SonarCloud    calidad del código y Quality Gate
-#   4. Docker        imágenes multistage con Docker Compose
-#   5. Deploy EC2    docker compose + observabilidad (Prometheus, Grafana, Loki)
-#   6. Deploy EKS    Kubernetes + Istio + Kiali (si existe el clúster)
+#   4. Docker        imágenes multistage, pruebas dentro del contenedor,
+#                    escaneo de imágenes (Trivy) y publicación en Docker Hub
+#   5. Aceptación    sistema completo levantado y flujo de usuario real
+#   6. Deploy EC2    docker compose + observabilidad (Prometheus, Grafana, Loki)
+#   7. Deploy EKS    Kubernetes + Istio + Kiali + HPA (si existe el clúster)
 #
 # Puntos de control: si una etapa falla, las siguientes no corren.
+# Los deploys esperan la aprobación de un revisor (GitHub Environments).
 #
 # Cuándo corre cada etapa:
-#   push a dev        -> 0, 1, 2, 4
-#   PR dev -> main    -> 0, 1, 2, 3, 4
-#   push a main       -> 0, 1, 2, 3, 4, 5, 6
+#   push a develop             -> 0, 1, 2, 4, 5
+#   PR feature/* -> develop    -> 0, 1, 2, 4, 5
+#   PR develop/hotfix -> main  -> 0, 1, 2, 3, 4, 5
+#   push a main                -> 0, 1, 2, 3, 4, 5, 6, 7
 # ============================================================
 name: Biblioteca CI-CD
 
 on:
   push:
-    branches: [dev, main]
+    branches: [develop, main]
   pull_request:
-    branches: [main]
+    branches: [develop, main]
   workflow_dispatch:
 
 # Permisos mínimos para el token del pipeline
@@ -212,7 +218,8 @@ jobs:
     name: 3. SonarCloud - Quality Gate
     runs-on: ubuntu-latest
     needs: pruebas
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    # Solo PR hacia main y push a main (plan gratuito de SonarCloud)
+    if: github.base_ref == 'main' || github.ref == 'refs/heads/main'
     timeout-minutes: 20
 
     steps:
@@ -250,12 +257,17 @@ jobs:
     name: 4. Docker multistage
     runs-on: ubuntu-latest
     needs: [pruebas, sonarcloud]
-    # SonarCloud viene "skipped" en dev; el resto debe estar en verde
+    # SonarCloud viene "skipped" en develop; el resto debe estar en verde
     if: >-
       !cancelled() &&
       needs.pruebas.result == 'success' &&
       (needs.sonarcloud.result == 'success' || needs.sonarcloud.result == 'skipped')
-    timeout-minutes: 30
+    timeout-minutes: 40
+
+    env:
+      SERVICIOS: "eureka ms-usuarios ms-catalogo ms-recursos api-gateway frontend"
+      # Cuenta de Docker Hub (si no está configurada, no se publica)
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
 
     steps:
       - name: Descargar código
@@ -297,8 +309,50 @@ jobs:
       - name: Validar sintaxis de Docker Compose
         run: docker compose config --quiet
 
+      # Bloqueo: etapa "pruebas" del Dockerfile (JUnit + JaCoCo dentro del contenedor)
+      - name: Pruebas unitarias dentro del contenedor
+        run: docker build --target pruebas --build-arg MODULE=common -t biblioteca-pruebas:ci .
+
       - name: Construir imágenes multistage
         run: docker compose build
+
+      # Bloqueo: vulnerabilidades CRÍTICAS con parche disponible en las imágenes
+      # Excepciones documentadas en .trivyignore (las mismas de .snyk)
+      - name: Escaneo de imágenes (Trivy)
+        run: |
+          for s in $SERVICIOS; do
+            echo "::group::Trivy biblioteca-$s"
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$PWD/.trivyignore:/trivy/.trivyignore:ro" \
+              -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+              aquasec/trivy:0.58.1 image --scanners vuln --severity CRITICAL \
+              --ignore-unfixed --ignorefile /trivy/.trivyignore --exit-code 1 --no-progress \
+              "biblioteca-$s:latest"
+            echo "::endgroup::"
+          done
+
+      # Publicación solo en push (develop/main) y con todas las etapas anteriores en verde
+      - name: Publicar imágenes en Docker Hub
+        if: github.event_name == 'push' && env.DOCKERHUB_USERNAME != ''
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          RAMA="${GITHUB_REF_NAME//\//-}"
+          for s in $SERVICIOS; do
+            IMAGEN="$DOCKERHUB_USERNAME/biblioteca-$s"
+            docker tag "biblioteca-$s:latest" "$IMAGEN:${GITHUB_SHA::7}"
+            docker tag "biblioteca-$s:latest" "$IMAGEN:$RAMA"
+            docker push "$IMAGEN:${GITHUB_SHA::7}"
+            docker push "$IMAGEN:$RAMA"
+            if [ "$GITHUB_REF_NAME" = "main" ]; then
+              docker tag "biblioteca-$s:latest" "$IMAGEN:latest"
+              docker push "$IMAGEN:latest"
+            fi
+            echo "- https://hub.docker.com/r/$IMAGEN (tags \`${GITHUB_SHA::7}\`, \`$RAMA\`)" >> "$GITHUB_STEP_SUMMARY"
+          done
+          docker logout
 
       - name: Resumen de imágenes
         shell: bash
@@ -311,15 +365,59 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ==========================================================
-  # 5. DEPLOY - AWS EC2 con Docker Compose
+  # 5. PRUEBAS DE ACEPTACIÓN
   # ==========================================================
-  deploy:
-    name: 5. Deploy en AWS EC2
+  # Bloqueo: el sistema completo (PostgreSQL, Eureka, microservicios,
+  # Gateway y Frontend) debe cumplir los criterios de aceptación de
+  # scripts/pruebas-aceptacion.sh antes de cualquier despliegue.
+  aceptacion:
+    name: 5. Pruebas de aceptación
     runs-on: ubuntu-latest
     needs: docker
-    # Solo al integrar en main (el Pull Request no despliega)
+    if: ${{ !cancelled() && needs.docker.result == 'success' }}
+    timeout-minutes: 30
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Credenciales temporales de prueba
+        run: |
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')"
+            echo "GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 12)"
+          } >> "$GITHUB_ENV"
+
+      - name: Levantar el sistema completo
+        run: |
+          docker compose up -d --build --wait --wait-timeout 600 \
+            postgres eureka ms-usuarios ms-catalogo ms-recursos api-gateway frontend
+          docker compose ps
+
+      - name: Ejecutar pruebas de aceptación
+        run: |
+          echo "### Pruebas de aceptación" >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/pruebas-aceptacion.sh http://localhost
+
+      - name: Logs de los servicios ante fallas
+        if: failure()
+        run: docker compose logs --tail=60
+
+      - name: Detener el sistema
+        if: always()
+        run: docker compose down -v
+
+  # ==========================================================
+  # 6. DEPLOY - AWS EC2 con Docker Compose
+  # ==========================================================
+  deploy:
+    name: 6. Deploy en AWS EC2
+    runs-on: ubuntu-latest
+    needs: [docker, aceptacion]
+    # Solo al integrar en main, con aceptación en verde y aprobación del revisor
     if: >-
-      !cancelled() && needs.docker.result == 'success' &&
+      !cancelled() && needs.aceptacion.result == 'success' &&
       github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     timeout-minutes: 40
     environment: production
@@ -556,17 +654,17 @@ jobs:
           ' || true
 
   # ==========================================================
-  # 6. DEPLOY - Kubernetes en AWS EKS con Istio y Kiali
+  # 7. DEPLOY - Kubernetes en AWS EKS con Istio, Kiali y HPA
   # ==========================================================
   # Solo corre si existe la variable del repositorio EKS_CLUSTER_NAME.
   # Credenciales del Learner Lab (cambian en cada sesión):
   #   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN
   deploy-eks:
-    name: 6. Deploy en AWS EKS (Istio + Kiali)
+    name: 7. Deploy en AWS EKS (Istio + Kiali + HPA)
     runs-on: ubuntu-latest
-    needs: docker
+    needs: [docker, aceptacion]
     if: >-
-      !cancelled() && needs.docker.result == 'success' &&
+      !cancelled() && needs.aceptacion.result == 'success' &&
       github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
       vars.EKS_CLUSTER_NAME != ''
     timeout-minutes: 50
@@ -643,6 +741,12 @@ jobs:
           kubectl -n istio-system rollout status deployment/kiali --timeout=5m
           kubectl -n istio-system rollout status deployment/prometheus --timeout=5m
 
+      # metrics-server: entrega el uso de CPU que necesitan los HPA (k8s/hpa.yaml)
+      - name: Instalar metrics-server para el autoscaling
+        run: |
+          kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
+          kubectl -n kube-system rollout status deployment/metrics-server --timeout=5m
+
       - name: Namespace y credenciales de la aplicación
         env:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -676,6 +780,7 @@ jobs:
             kubectl -n "$NAMESPACE" rollout status "deployment/$s" --timeout=15m
           done
           kubectl -n "$NAMESPACE" get pods -o wide
+          kubectl -n "$NAMESPACE" get hpa
 
       # Balanceadores públicos (AWS tarda unos minutos en asignar el DNS)
       - name: Verificar aplicación y generar tráfico para Kiali

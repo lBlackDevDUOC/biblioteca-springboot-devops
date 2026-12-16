@@ -5,10 +5,11 @@
 
 Sistema de biblioteca construido con una **arquitectura de microservicios en Spring Boot**: usuarios, catálogo de libros y recursos físicos, con un API Gateway, descubrimiento de servicios con Eureka, PostgreSQL y una vista web.
 
-Lo uso para las **Evaluaciones Parciales 2 y 3 de Ingeniería DevOps (DOY0101)**. El foco está en automatizar todo el ciclo de vida del proyecto: cada cambio pasa por auditoría de cumplimiento, análisis de seguridad, pruebas unitarias con cobertura, análisis de calidad, construcción de imágenes Docker y despliegue automático en AWS (EC2 con Docker Compose y EKS con Kubernetes). Una vez desplegado, el sistema se monitorea con Prometheus, Grafana, Loki, CloudWatch y Kiali.
+Lo uso para las **Evaluaciones Parciales 2 y 3 y la Evaluación Final Transversal de Ingeniería DevOps (DOY0101)**. El foco está en automatizar todo el ciclo de vida del proyecto: cada cambio pasa por auditoría de cumplimiento, análisis de seguridad, pruebas unitarias con cobertura, análisis de calidad, construcción de imágenes Docker y despliegue automático en AWS (EC2 con Docker Compose y EKS con Kubernetes). Una vez desplegado, el sistema se monitorea con Prometheus, Grafana, Loki, CloudWatch y Kiali.
 
-**Documentación de la EP3:**
+**Documentación:**
 
+- [docs/estrategia-ramas.md](docs/estrategia-ramas.md): modelos de ramificación, estrategia Git Flow, convenciones de commits y PR, y flujo con comandos.
 - [docs/observabilidad.md](docs/observabilidad.md): monitoreo, logs, dashboard, alertas y decisiones técnicas.
 - [docs/cumplimiento.md](docs/cumplimiento.md): políticas de cumplimiento, auditoría automatizada y demostración de que el pipeline se detiene.
 
@@ -41,7 +42,8 @@ Todos los servicios corren como contenedores en una sola instancia EC2, orquesta
 ## Flujo CI/CD
 
 ```text
-dev ──► Pull Request ──► main ──► GitHub Actions ──► AWS (EC2 + EKS)
+feature/* ──► PR ──► develop ──► PR ──► main ──► aprobación ──► AWS (EC2 + EKS)
+hotfix/*  ──► PR ──────────────────────► main
 ```
 
 El pipeline está en [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) y sigue este orden:
@@ -52,19 +54,23 @@ El pipeline está en [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml
 | 1 | **Snyk** | Busca vulnerabilidades en las dependencias Maven de los 7 módulos | Se detiene con cualquier vulnerabilidad crítica; las altas quedan como alerta |
 | 2 | **Pruebas + JaCoCo** | Ejecuta las pruebas JUnit 5 + Mockito y genera la cobertura (XML y HTML) | Se detiene si una prueba falla o un servicio baja del 80 % de cobertura |
 | 3 | **SonarCloud** | Analiza bugs, vulnerabilidades, code smells y cobertura | Se detiene si no se cumple el Quality Gate |
-| 4 | **Docker multistage** | Valida Compose y Prometheus, y construye las imágenes | Se detiene si alguna imagen o configuración falla |
-| 5 | **Deploy EC2** | Despliega por SSH con `docker compose up -d`, verifica la observabilidad, configura CloudWatch y publica las métricas del pipeline en Grafana | Muestra `docker compose logs` y `ps` para diagnosticar |
-| 6 | **Deploy EKS** | Publica las imágenes en ECR, instala Istio + Kiali + Prometheus + Grafana + Jaeger y despliega los manifiestos de `k8s/` | Muestra pods, eventos y logs del clúster |
+| 4 | **Docker multistage** | Ejecuta las pruebas unitarias **dentro de un contenedor** (etapa `pruebas` del Dockerfile), construye las imágenes, las escanea con **Trivy** y, en los push a `develop`/`main`, las publica en **Docker Hub** | Se detiene si una prueba falla, una imagen no compila o tiene vulnerabilidades críticas con parche |
+| 5 | **Pruebas de aceptación** | Levanta el sistema completo y recorre el flujo de un usuario real ([`scripts/pruebas-aceptacion.sh`](scripts/pruebas-aceptacion.sh)): frontend, gateway, seguridad, registro, login con JWT y consultas | Se detiene si algún criterio de aceptación falla; no se despliega |
+| 6 | **Deploy EC2** | Despliega por SSH con `docker compose up -d`, verifica la observabilidad, configura CloudWatch y publica las métricas del pipeline en Grafana | Muestra `docker compose logs` y `ps` para diagnosticar |
+| 7 | **Deploy EKS** | Publica las imágenes en ECR, instala Istio + Kiali + Prometheus + Grafana + Jaeger, metrics-server y despliega los manifiestos de `k8s/` con autoscaling (HPA) | Muestra pods, eventos y logs del clúster |
 
 Cuándo corre cada etapa:
 
 | Evento | Etapas |
 | --- | --- |
-| Push a `dev` | 0 → 1 → 2 → 4 |
-| Pull Request de `dev` a `main` | 0 → 1 → 2 → 3 → 4 |
-| Push (merge) a `main` | 0 → 1 → 2 → 3 → 4 → 5 y 6 |
+| Push a `develop` | 0 → 1 → 2 → 4 → 5 (y publica en Docker Hub) |
+| Pull Request de `feature/*` a `develop` | 0 → 1 → 2 → 4 → 5 |
+| Pull Request de `develop` o `hotfix/*` a `main` | 0 → 1 → 2 → 3 → 4 → 5 |
+| Push (merge) a `main` | 0 → 1 → 2 → 3 → 4 → 5 → **aprobación** → 6 y 7 |
 
-La etapa 6 corre solo si existe la variable del repositorio `EKS_CLUSTER_NAME`.
+Los deploys (6 y 7) corren en los GitHub Environments `production` y `produccion-eks`, que exigen la **aprobación de un revisor** antes de desplegar y solo aceptan ramas protegidas.
+
+La etapa 7 corre solo si existe la variable del repositorio `EKS_CLUSTER_NAME`.
 
 SonarCloud corre en los Pull Requests y en `main` porque el plan gratuito solo analiza la rama principal y los PR. Los cambios igual se revisan antes de llegar a `main`, porque el Quality Gate del PR bloquea el merge.
 
@@ -103,7 +109,7 @@ Los reportes quedan en `<modulo>/target/site/jacoco/index.html` y en el pipeline
 - **Snyk** revisa las dependencias de los 7 módulos (`--maven-aggregate-project`) en cada ejecución:
   - **Bloqueo:** el pipeline se detiene con cualquier vulnerabilidad **crítica**.
   - **Alerta:** las de severidad **alta** se publican en el artefacto `reporte-snyk` de cada ejecución y quedan en monitoreo continuo en el panel de Snyk (`snyk monitor`), que avisa por correo cuando aparece algo nuevo.
-- **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) revisa cada semana Maven, las imágenes Docker y las GitHub Actions, y abre PR hacia `dev`.
+- **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) revisa cada semana Maven, las imágenes Docker y las GitHub Actions, y abre PR hacia `develop`.
 - **SonarCloud** analiza el código y bloquea con el Quality Gate.
 - **Dependencias parchadas:** el `pom.xml` padre fija versiones corregidas de librerías transitivas vulnerables: Tomcat 10.1.61, Netty 4.1.138, Jackson 2.21.8, httpclient5 5.6.4, Logback 1.5.36, PostgreSQL 42.7.12, BouncyCastle 1.86, Spring Cloud 2025.0.3 y las dependencias de Eureka.
 - **Deuda técnica conocida:** quedan alertas de severidad alta en Spring Framework 6.2, Reactor, Micrometer y Spring Cloud Gateway 4.3 que solo se corrigen con **Spring Boot 4** (Spring Framework 7 y Spring Cloud 5). Spring Boot 3.5 ya no recibe parches libres, así que la migración a Spring Boot 4 es el siguiente paso planificado.
@@ -120,14 +126,15 @@ El [`docker-compose.yml`](docker-compose.yml) define cómo conviven los 7 conten
 - **Reinicio automático** (`restart: unless-stopped`) si un contenedor se cae o la EC2 se reinicia.
 - **Volumen persistente** para PostgreSQL: los datos sobreviven a cada despliegue.
 - **Red interna** con DNS por nombre de servicio; solo se publican los puertos 80 y 8761.
+- **Autoscaling en Kubernetes:** en EKS, [`k8s/hpa.yaml`](k8s/hpa.yaml) define HPA por CPU (70 %) para `api-gateway` (2–3 réplicas), `frontend` (2–4) y los microservicios (1–2), y los Service de Kubernetes balancean entre las réplicas.
 - **Preparado para escalar horizontalmente:** el Gateway enruta con `lb://` usando Eureka, así que balancea entre todas las instancias registradas de cada microservicio. En este laboratorio corre una instancia por servicio (nombres de contenedor fijos) para ajustarse a la memoria de la EC2.
 
 ## Trazabilidad
 
 Cada cambio se puede seguir desde el código hasta el servidor:
 
-1. **Commit en `dev`** con mensajes del tipo `feat:`, `fix:`, `test:`, `ci:`… (ver [CONTRIBUTING.md](CONTRIBUTING.md)).
-2. **Pull Request a `main`** con los resultados de Snyk, pruebas, SonarCloud y Docker visibles en el PR.
+1. **Commit en una rama `feature/*` o `hotfix/*`** con mensajes del tipo `feat:`, `fix:`, `test:`, `ci:`… (ver [docs/estrategia-ramas.md](docs/estrategia-ramas.md)).
+2. **Pull Request a `develop` y luego a `main`** con los resultados de Snyk, pruebas, SonarCloud y Docker visibles en el PR.
 3. **Ejecución del pipeline** identificada por commit, autor y rama, con el resumen de cobertura por servicio y los reportes descargables.
 4. **Deploy en el entorno `production`** de GitHub: queda registrado qué commit se desplegó y cuándo.
 5. **Verificación final** del pipeline contra la IP pública de la EC2 (frontend y API Gateway en `UP`).
@@ -233,7 +240,7 @@ El pipeline publica las imágenes en ECR con el SHA del commit, instala Istio 1.
 
 **Hecho:**
 
-- [x] Repositorio con ramas `main` y `dev`.
+- [x] Repositorio con ramas `main` y `dev` (renombrada a `develop` en la EFT).
 - [x] Perfil de pruebas con H2: las pruebas de contexto ya no dependen de PostgreSQL.
 - [x] Pruebas unitarias JUnit 5 + Mockito para todos los servicios (71 pruebas).
 - [x] JaCoCo con reporte XML/HTML y mínimo de 80 % en servicios.
@@ -270,6 +277,19 @@ El pipeline publica las imágenes en ECR con el SHA del commit, instala Istio 1.
 - [x] Clúster EKS `biblioteca-eks` desplegado por el pipeline (etapa 6), con Istio, Kiali, Prometheus, Grafana y Jaeger.
 - [x] Alarmas de CloudWatch (memoria, CPU y disco) con notificación por correo vía el tema SNS `biblioteca-alertas`.
 - [ ] Migración a Spring Boot 4 para cerrar las alertas de severidad alta (deuda técnica).
+
+**EFT - Evaluación Final Transversal:**
+
+- [x] Estrategia Git Flow documentada ([docs/estrategia-ramas.md](docs/estrategia-ramas.md)): `main`, `develop`, `feature/*` y `hotfix/*`, con comparación de modelos y convenciones.
+- [x] Pipeline disparado en cada push a `develop` y en los Pull Requests a `develop` y `main`.
+- [x] Pruebas unitarias ejecutadas dentro de un contenedor (etapa `pruebas` del Dockerfile).
+- [x] Escaneo de imágenes con Trivy (bloquea vulnerabilidades críticas con parche).
+- [x] Publicación de las imágenes en Docker Hub cuando las pruebas pasan.
+- [x] Pruebas de aceptación del sistema completo antes de cualquier despliegue (8 criterios).
+- [x] Aprobación obligatoria de un revisor para desplegar (GitHub Environments `production` y `produccion-eks`).
+- [x] Autoscaling horizontal (HPA) en EKS con metrics-server.
+- [x] Ambiente AWS recreado en el nuevo Learner Lab: EC2 con IP elástica, EKS con 3 nodos, SNS y alarmas de CloudWatch.
+- [ ] Demostración de `feature/*` y `hotfix/*` con Pull Requests.
 
 ## Documentación del repositorio
 

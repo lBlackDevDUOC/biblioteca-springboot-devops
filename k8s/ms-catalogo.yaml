@@ -9,7 +9,7 @@ metadata:
     app: ms-catalogo
     version: v1
 spec:
-  replicas: 1
+  # Réplicas a cargo del HPA (hpa.yaml)
   selector:
     matchLabels:
       app: ms-catalogo
