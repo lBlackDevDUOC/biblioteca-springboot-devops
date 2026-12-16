@@ -11,11 +11,13 @@ flowchart LR
     S1 --> T2[2. Pruebas + JaCoCo]
     T2 --> Q3[3. SonarCloud]
     Q3 --> D4[4. Docker]
-    D4 --> BP{Branch protection<br/>todos los checks en verde}
+    D4 --> A5[5. Aceptación]
+    A5 --> BP{Branch protection<br/>todos los checks en verde}
     BP -->|sí| M[Merge a main]
     BP -->|no| X[Merge bloqueado]
-    M --> E5[5. Deploy EC2]
-    M --> E6[6. Deploy EKS]
+    M --> AP{Aprobación del revisor<br/>GitHub Environments}
+    AP --> E6[6. Deploy EC2]
+    AP --> E7[7. Deploy EKS]
 ```
 
 | Etapa | Herramienta | Política | Qué detiene el pipeline |
@@ -27,7 +29,10 @@ flowchart LR
 | 1 | **Snyk** | Sin vulnerabilidades críticas en dependencias | Una vulnerabilidad crítica sin excepción vigente |
 | 2 | **JUnit + JaCoCo** | Pruebas en verde y 80 % de cobertura en servicios | Una prueba fallida o cobertura bajo el mínimo |
 | 3 | **SonarCloud** | Quality Gate *Sonar way* | Nuevos bugs, vulnerabilidades, duplicación o cobertura insuficiente |
-| 4 | **Docker** | Imágenes multistage que compilan | Un error de build |
+| 4 | **Docker** | Pruebas dentro del contenedor e imágenes multistage que compilan | Una prueba fallida o un error de build |
+| 4 | **Trivy** | Imágenes sin vulnerabilidades críticas con parche | Una vulnerabilidad crítica sin excepción en `.trivyignore` |
+| 5 | **Pruebas de aceptación** | El sistema completo cumple el flujo de usuario | Cualquier criterio de aceptación en falla |
+| 6-7 | **GitHub Environments** | Despliegue aprobado por un revisor | Sin aprobación no se despliega |
 | — | **Branch protection** | `main` solo cambia por PR con todos los checks en verde | Merge directo, force push o borrado de la rama |
 | — | **Dependabot** | Revisión semanal de dependencias | Abre PRs que pasan por todo el pipeline |
 
@@ -71,7 +76,7 @@ El control **C13** de la auditoría verifica en cada ejecución que la protecci�
 
 ## Demostración: el pipeline se detiene ante fallas críticas
 
-[`scripts/demo-falla.sh`](../scripts/demo-falla.sh) crea una rama desde `dev` con una falla intencional y abre un Pull Request a `main`:
+[`scripts/demo-falla.sh`](../scripts/demo-falla.sh) crea una rama desde `develop` con una falla intencional y abre un Pull Request a `main`:
 
 | Comando | Falla introducida | Etapa que la detiene |
 | --- | --- | --- |

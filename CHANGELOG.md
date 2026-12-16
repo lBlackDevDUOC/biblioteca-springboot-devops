@@ -2,6 +2,22 @@
 
 Este archivo registra los cambios relevantes del proyecto organizados por versión.
 
+## [4.0.0] - 2026-12-16 - Evaluación Final Transversal
+
+### Added
+- Estrategia Git Flow (`main`, `develop`, `feature/*`, `hotfix/*`) documentada en `docs/estrategia-ramas.md`, con comparación de modelos y convenciones.
+- Etapa `pruebas` en el Dockerfile: JUnit + JaCoCo de todos los módulos dentro de un contenedor.
+- Escaneo de imágenes con Trivy (`.trivyignore` con las mismas excepciones de `.snyk`).
+- Publicación de las imágenes en Docker Hub en cada push a `develop` y `main`.
+- Etapa 5 del pipeline: pruebas de aceptación del sistema completo (`scripts/pruebas-aceptacion.sh`).
+- Autoscaling horizontal (`k8s/hpa.yaml`) y metrics-server en EKS.
+- Revisor obligatorio en los GitHub Environments `production` y `produccion-eks`.
+
+### Changed
+- Rama `dev` renombrada a `develop`; el pipeline corre en push a `develop` y en PR a `develop` y `main`.
+- Los deploys pasan a ser las etapas 6 (EC2) y 7 (EKS) y dependen de las pruebas de aceptación.
+- SonarCloud corre solo en los PR hacia `main` y en `main`.
+
 ## [3.0.0] - 2026-11-28 - Evaluación Parcial 3: observabilidad y cumplimiento
 
 ### Added

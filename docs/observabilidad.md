@@ -79,7 +79,7 @@ URL: `http://<IP-EC2>:3000` → carpeta **Biblioteca** → *Biblioteca - Observa
 ### Cómo llegan las métricas del pipeline al dashboard
 
 1. El job **2. Pruebas JUnit + JaCoCo** guarda los reportes `jacoco.csv` y `surefire-reports` como artefacto.
-2. El job **5. Deploy en AWS EC2** mide cuánto demora y descarga esos reportes.
+2. El job **6. Deploy en AWS EC2** mide cuánto demora y descarga esos reportes.
 3. [`scripts/metricas-ci.sh`](../scripts/metricas-ci.sh) calcula la cobertura por módulo, la cantidad de pruebas, el tiempo de despliegue y el *lead time*, y los escribe en formato Prometheus.
 4. El pipeline las envía por SSH al Pushgateway de la EC2 (no se expone ningún puerto adicional).
 5. Prometheus las guarda como series de tiempo, así que el dashboard muestra la evolución entre despliegues.
@@ -141,7 +141,7 @@ sudo stress-ng --cpu 2 --vm 1 --vm-bytes 85% --timeout 420s
 
 ## Kubernetes en EKS: Istio y Kiali
 
-El job **6. Deploy en AWS EKS** instala y configura la observabilidad del clúster de forma automática:
+El job **7. Deploy en AWS EKS** instala y configura la observabilidad del clúster de forma automática:
 
 1. **Istio** (perfil `demo`, recursos mínimos) con *access logs* en cada sidecar.
 2. Addons de Istio: **Prometheus**, **Kiali**, **Grafana** (dashboards del mesh) y **Jaeger** (trazas).

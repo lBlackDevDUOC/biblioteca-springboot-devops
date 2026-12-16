@@ -1,33 +1,33 @@
 # Guía de contribución
 
-Gracias por contribuir al proyecto Biblioteca. Este documento define un flujo de trabajo simple y consistente para el laboratorio.
+Gracias por contribuir al proyecto Biblioteca. El detalle completo de la estrategia (modelos comparados, convenciones, reglas y comandos) está en [docs/estrategia-ramas.md](docs/estrategia-ramas.md).
 
-## Ramas
+## Ramas (Git Flow simplificado)
 
-- `main`: versión estable y desplegable. No se modifica directamente durante la actividad.
-- `dev`: rama de desarrollo donde se preparan los cambios antes del Pull Request.
+- `main`: versión en producción. Protegida; solo recibe Pull Requests desde `develop` o `hotfix/*`. Cada merge despliega en AWS (EC2 y EKS) tras la aprobación del revisor.
+- `develop`: integración de funcionalidades terminadas. Cada push publica las imágenes en Docker Hub.
+- `feature/<descripcion>`: una funcionalidad; nace de `develop` y vuelve a `develop` por Pull Request.
+- `hotfix/<descripcion>`: corrección urgente; nace de `main`, vuelve a `main` por Pull Request y luego se integra en `develop`.
 
 ## Flujo de trabajo
 
-1. Actualiza tu repositorio local.
-2. Cambia a la rama `dev`.
-3. Realiza un cambio pequeño y comprobable. Para el laboratorio puede ser un cambio visual en `frontend/index.html` o un cambio de documentación Markdown.
-4. Revisa los archivos modificados.
-5. Crea un commit descriptivo.
-6. Publica `dev` en GitHub.
-7. Crea un Pull Request desde `dev` hacia `main`.
-8. Revisa los checks de GitHub Actions.
-9. Fusiona el Pull Request cuando las validaciones terminen correctamente.
+1. Actualiza `develop` y crea tu rama `feature/...`.
+2. Realiza un cambio pequeño y comprobable, con pruebas si corresponde.
+3. Crea commits siguiendo Conventional Commits.
+4. Publica la rama y abre un Pull Request hacia `develop`.
+5. Revisa los checks de GitHub Actions y haz merge cuando estén en verde.
+6. Para liberar, abre un Pull Request `develop → main`.
 
 Ejemplo:
 
 ```bash
-git switch dev
-git pull origin dev
-git status
+git switch develop
+git pull origin develop
+git switch -c feature/busqueda-por-autor
 git add .
-git commit -m "docs: actualiza documentación del proyecto"
-git push origin dev
+git commit -m "feat(catalogo): búsqueda de libros por autor"
+git push -u origin feature/busqueda-por-autor
+gh pr create --base develop
 ```
 
 ## Mensajes de commit
