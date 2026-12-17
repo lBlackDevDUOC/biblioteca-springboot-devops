@@ -2,7 +2,7 @@
 # DEPENDABOT - Escaneo de dependencias
 # ============================================================
 # Revisión semanal de dependencias Maven, imágenes Docker y
-# acciones de GitHub. Los PR van a dev y pasan por el pipeline.
+# acciones de GitHub. Los PR van a develop y pasan por el pipeline.
 # ============================================================
 version: 2
 updates:
@@ -10,7 +10,7 @@ updates:
   # Dependencias Maven (pom.xml padre y módulos)
   - package-ecosystem: maven
     directory: /
-    target-branch: dev
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -25,7 +25,7 @@ updates:
   # Imágenes base de Dockerfile y Dockerfile.frontend
   - package-ecosystem: docker
     directory: /
-    target-branch: dev
+    target-branch: develop
     schedule:
       interval: weekly
     labels: [dependencies, docker]
@@ -38,7 +38,7 @@ updates:
   # Acciones usadas en los workflows
   - package-ecosystem: github-actions
     directory: /
-    target-branch: dev
+    target-branch: develop
     schedule:
       interval: weekly
     labels: [dependencies, ci]

@@ -2,7 +2,7 @@
 # ============================================================
 # DEMOSTRACIÓN: EL PIPELINE SE DETIENE ANTE FALLAS CRÍTICAS
 # ============================================================
-# Crea una rama desde dev con una falla intencional y abre un
+# Crea una rama desde develop con una falla intencional y abre un
 # Pull Request a main. El pipeline debe quedar en rojo y la
 # branch protection debe bloquear el merge.
 #
@@ -23,7 +23,7 @@ TIPO="${1:?Uso: bash scripts/demo-falla.sh secreto|dependencia|prueba}"
 RAMA="demo/falla-$TIPO"
 
 git fetch -q origin
-git switch -c "$RAMA" origin/dev
+git switch -c "$RAMA" origin/develop
 
 case "$TIPO" in
   secreto)
