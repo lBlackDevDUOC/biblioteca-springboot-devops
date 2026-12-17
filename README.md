@@ -230,7 +230,7 @@ Los manifiestos están en [`k8s/`](k8s), agrupados con `kustomization.yaml`:
 
 | Tipo | Nombre | Valor |
 | --- | --- | --- |
-| Variable | `EKS_CLUSTER_NAME` | Nombre del clúster (activa la etapa 6) |
+| Variable | `EKS_CLUSTER_NAME` | Nombre del clúster (activa la etapa 7) |
 | Variable | `AWS_REGION` | `us-east-1` (opcional) |
 | Secret | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Credenciales de *AWS Details* del Learner Lab (cambian en cada sesión) |
 
@@ -263,7 +263,7 @@ El pipeline publica las imágenes en ECR con el SHA del commit, instala Istio 1.
 - [x] Dashboard de Grafana con disponibilidad, errores, latencia, CPU, memoria, logs y métricas del pipeline (tiempo de despliegue, *lead time*, cobertura y pruebas).
 - [x] 5 reglas de alerta en Prometheus.
 - [x] Agente de CloudWatch con métricas y logs de la EC2, instalado por el pipeline.
-- [x] Manifiestos de Kubernetes para EKS con Istio, Kiali, Prometheus, Grafana y Jaeger, desplegados por el pipeline (etapa 6).
+- [x] Manifiestos de Kubernetes para EKS con Istio, Kiali, Prometheus, Grafana y Jaeger, desplegados por el pipeline (etapa 7).
 - [x] Etapa 0 de auditoría: Gitleaks, Hadolint, kubeconform y 13 controles de cumplimiento.
 - [x] CODEOWNERS, plantilla de Pull Request y script de branch protection.
 - [x] Script de demostración de fallas críticas (secreto, dependencia y prueba).
@@ -274,7 +274,7 @@ El pipeline publica las imágenes en ECR con el SHA del commit, instala Istio 1.
 
 - [x] Branch protection activa en `main`.
 - [x] Demostraciones de falla ejecutadas: PR #19 (auditoría), #20 (Snyk) y #21 (pruebas), todos detenidos y bloqueados ([evidencia](docs/cumplimiento.md#evidencia-de-las-demostraciones)).
-- [x] Clúster EKS `biblioteca-eks` desplegado por el pipeline (etapa 6), con Istio, Kiali, Prometheus, Grafana y Jaeger.
+- [x] Clúster EKS `biblioteca-eks` desplegado por el pipeline (etapa 7), con Istio, Kiali, Prometheus, Grafana y Jaeger.
 - [x] Alarmas de CloudWatch (memoria, CPU y disco) con notificación por correo vía el tema SNS `biblioteca-alertas`.
 - [ ] Migración a Spring Boot 4 para cerrar las alertas de severidad alta (deuda técnica).
 
